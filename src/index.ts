@@ -14,8 +14,8 @@
  *   /tasks       — Interactive task management menu
  */
 
-import { existsSync, mkdirSync, writeFileSync, renameSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@mariozechner/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
@@ -882,13 +882,15 @@ Set up task dependencies:
   pi.registerTool({
     name: "TaskExecute",
     label: "TaskExecute",
-    description: `Execute one or more tasks as subagents.
+    description: `Execute one or more tasks as subagents. Returns IMMEDIATELY — tasks run in the background.
 
 ## When to Use This Tool
 
 - To start execution of tasks that have \`agentType\` set (created via TaskCreate with agentType parameter)
 - Tasks must be \`pending\` with all blockedBy dependencies \`completed\`
 - Each task runs as an independent background subagent
+- **This tool returns immediately after spawning agents. Tasks will be in_progress, NOT completed.**
+- **You MUST call TaskOutput(task_id, block=true) to wait for each task to finish.**
 
 ## Parameters
 
@@ -897,6 +899,8 @@ Set up task dependencies:
 - **model**: Model override for agents (e.g., "sonnet", "haiku")
 - **max_turns**: Maximum turns per agent`,
     promptGuidelines: [
+      "TaskExecute returns IMMEDIATELY — tasks are NOT completed, they are running in the background with status in_progress.",
+      "After calling TaskExecute, you MUST use TaskOutput(task_id, block=true) to wait for each task to finish before treating results as available.",
       "Never use the Agent tool for tasks launched via TaskExecute — agents are already running.",
     ],
     parameters: Type.Object({
@@ -974,8 +978,8 @@ Set up task dependencies:
       const lines: string[] = [];
       if (launched.length > 0) {
         lines.push(
-          `Launched ${launched.length} agent(s):\n${launched.join("\n")}\n` +
-          `Use TaskOutput to check progress. Do not spawn additional agents for these tasks.`
+          `⚠️ Launched ${launched.length} agent(s) IN BACKGROUND — tasks are NOT completed yet (status: in_progress):\n${launched.join("\n")}\n\n` +
+          `IMPORTANT: These agents are running asynchronously. You MUST call TaskOutput(task_id, block=true) for each task to wait for completion before using results. Do not assume tasks are done just because this tool returned.`
         );
       }
       if (results.length > 0) lines.push(`Skipped:\n${results.join("\n")}`);
